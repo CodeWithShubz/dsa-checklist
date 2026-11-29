@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DSA Lecture Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EEF1F7; --surface:#FFFFFF; --ink:#12172B; --muted:#5F6784; --line:#D9DEEC;
+  --accent:#2F54EB; --accent-ink:#FFFFFF; --done:#1F9D6B; --track:#DCE2F2;
+  color-scheme: light;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1220; --surface:#171C30; --ink:#EDF0FA; --muted:#98A0BD; --line:#2A3150;
+    --accent:#7C93FF; --accent-ink:#0E1220; --done:#4CCB97; --track:#262D4A; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1220; --surface:#171C30; --ink:#EDF0FA; --muted:#98A0BD; --line:#2A3150;
+  --accent:#7C93FF; --accent-ink:#0E1220; --done:#4CCB97; --track:#262D4A; color-scheme: dark;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5}
+main{max-width:680px;margin:0 auto;padding:28px 16px 80px}
+h1{margin:0 0 4px;font-size:15px;font-weight:600;color:var(--muted)}
+.title{width:100%;border:0;background:transparent;color:var(--ink);font:800 clamp(26px,6vw,38px)/1.15 inherit;font-family:inherit;padding:4px 0;border-bottom:2px solid transparent;outline:none}
+.title:focus{border-bottom-color:var(--accent)}
+.hero{display:flex;align-items:flex-end;gap:18px;margin:22px 0 10px}
+.count{font-size:clamp(52px,14vw,84px);font-weight:800;line-height:.9;letter-spacing:-.03em}
+.count small{font-size:.38em;color:var(--muted);font-weight:600;letter-spacing:0;margin-left:6px}
+.pct{margin-left:auto;font-size:22px;font-weight:600;color:var(--done)}
+.bar{height:14px;border-radius:7px;background:var(--track);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--done);border-radius:7px;transition:width .35s ease}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:18px 0}
+button{font:600 14px inherit;font-family:inherit;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:9px 14px;border-radius:9px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.spacer{flex:1}
+ul{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+li{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line)}
+li:last-child{border-bottom:0}
+li.next{background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
+li input[type=checkbox]{width:22px;height:22px;accent-color:var(--done);flex:none;cursor:pointer}
+.n{flex:none;width:30px;color:var(--muted);font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+li input[type=text]{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font:400 16px inherit;font-family:inherit;padding:4px 2px}
+li.done input[type=text]{color:var(--muted);text-decoration:line-through}
+.tag{flex:none;font-size:12px;font-weight:600;color:var(--accent);border:1px solid var(--accent);border-radius:20px;padding:1px 9px}
+.x{flex:none;padding:3px 9px;border-color:transparent;background:transparent;color:var(--muted);font-size:18px}
+.w{flex:none;font-size:13px;font-weight:600;color:var(--accent);text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:3px 10px}
+.w:hover{border-color:var(--accent)}
+.empty,.add{border:1px dashed var(--line);border-radius:14px;padding:20px;background:var(--surface)}
+.empty h2,.add h2{margin:0 0 6px;font-size:18px}
+.empty p{margin:0 0 14px;color:var(--muted)}
+textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:400 15px/1.5 inherit;font-family:inherit;padding:10px;resize:vertical}
+.gen{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.gen input{width:84px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:400 15px inherit;font-family:inherit;padding:9px}
+.hint{color:var(--muted);font-size:14px;margin:6px 0 10px}
+.msg{text-align:center;color:var(--muted);padding:26px 10px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Pepcoding playlist, 554 lectures</h1>
+  <input class="title" id="title" value="My DSA playlist" aria-label="Playlist name" maxlength="80">
+
+  <div class="hero" aria-live="polite">
+    <div class="count"><span id="done">0</span><small>of <span id="total">0</span> watched</small></div>
+    <div class="pct" id="pct">0%</div>
+  </div>
+  <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="barwrap"><i id="bar"></i></div>
+
+  <div class="row" id="controls" hidden>
+    <button id="f-all" aria-pressed="true">All</button>
+    <button id="f-todo" aria-pressed="false">Remaining</button>
+    <button id="f-done" aria-pressed="false">Watched</button>
+    <span class="spacer"></span>
+    <button id="goto" class="primary">Go to next lecture</button>
+  </div>
+
+  <section class="empty" id="empty">
+    <h2>Add your lectures</h2>
+    <p>Paste the lecture titles from the playlist, one per line. Or just generate numbered lectures and rename them later.</p>
+    <textarea id="paste-empty" placeholder="Arrays basics&#10;Two pointers&#10;Sliding window"></textarea>
+    <div class="gen">
+      <button class="primary" id="add-empty">Add pasted titles</button>
+      <span class="hint" style="margin:0">or</span>
+      <input type="number" id="n-empty" min="1" max="500" value="30" aria-label="Number of lectures">
+      <button id="gen-empty">Generate lectures</button>
+    </div>
+  </section>
+
+  <ul id="list" hidden></ul>
+  <div class="msg" id="nomatch" hidden>Nothing here yet.</div>
+
+  <section class="add" id="more" style="margin-top:18px" hidden>
+    <h2>Add more lectures</h2>
+    <p class="hint">One title per line. They go at the end of the list.</p>
+    <textarea id="paste-more"></textarea>
+    <div class="row" style="margin-bottom:0">
+      <button class="primary" id="add-more">Add to list</button>
+      <span class="spacer"></span>
+      <button id="reset">Uncheck all</button>
+      <button id="clear">Clear list</button>
+    </div>
+  </section>
+</main>
+
+<script>
+(function(){
+  var KEY = "dsa-tracker-v1";
+  var PL = "PL-Jc9J83PIiFj7YSPl2ulcpwy-mwj1SSk";
+  var state = { title: "DSA - Level 1", items: [], filter: "all" };
+  var $ = function(id){ return document.getElementById(id); };
+
+  function load(){
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) { var s = JSON.parse(raw); if (s && Array.isArray(s.items)) { state.title = s.title || state.title; state.items = s.items; } } else { seed(); }
+    } catch(e) { if (!state.items.length) seed(); }
+  }
+  function save(){
+    try { localStorage.setItem(KEY, JSON.stringify({ title: state.title, items: state.items })); } catch(e) {}
+  }
+  var uid = 0;
+  function newId(){ uid += 1; return Date.now().toString(36) + uid; }
+
+  function seed(){
+    for (var i = 1; i <= 554; i++) state.items.push({ id: newId(), t: "Lecture " + i, d: false, o: i });
+  }
+  function addTitles(lines){
+    lines.forEach(function(t){
+      t = t.trim();
+      if (t) state.items.push({ id: newId(), t: t, d: false });
+    });
+    save(); render();
+  }
+
+  function stats(){
+    var d = state.items.filter(function(i){ return i.d; }).length;
+    return { d: d, n: state.items.length };
+  }
+
+  function render(){
+    var s = stats();
+    var pct = s.n ? Math.round(s.d / s.n * 100) : 0;
+    $("done").textContent = s.d;
+    $("total").textContent = s.n;
+    $("pct").textContent = pct + "%";
+    $("bar").style.width = pct + "%";
+    $("barwrap").setAttribute("aria-valuenow", pct);
+
+    var has = s.n > 0;
+    $("empty").hidden = has;
+    $("controls").hidden = !has;
+    $("list").hidden = !has;
+    $("more").hidden = !has;
+
+    var nextId = null;
+    for (var k = 0; k < state.items.length; k++) { if (!state.items[k].d) { nextId = state.items[k].id; break; } }
+    $("goto").hidden = nextId === null;
+
+    var ul = $("list");
+    ul.innerHTML = "";
+    var shown = 0;
+    state.items.forEach(function(it, idx){
+      if (state.filter === "todo" && it.d) return;
+      if (state.filter === "done" && !it.d) return;
+      shown++;
+      var li = document.createElement("li");
+      li.dataset.id = it.id;
+      if (it.d) li.className = "done";
+      if (it.id === nextId) li.className += " next";
+
+      var cb = document.createElement("input");
+      cb.type = "checkbox"; cb.checked = it.d;
+      cb.setAttribute("aria-label", "Watched: " + it.t);
+      cb.addEventListener("change", function(){ it.d = cb.checked; save(); render(); });
+
+      var n = document.createElement("span");
+      n.className = "n"; n.textContent = idx + 1;
+
+      var tx = document.createElement("input");
+      tx.type = "text"; tx.value = it.t; tx.setAttribute("aria-label", "Lecture title");
+      tx.addEventListener("change", function(){ it.t = tx.value.trim() || it.t; save(); });
+
+      li.appendChild(cb); li.appendChild(n); li.appendChild(tx);
+
+      if (it.o) {
+        var a = document.createElement("a");
+        a.className = "w"; a.textContent = "Watch";
+        a.href = "https://www.youtube.com/watch?list=" + PL + "&index=" + it.o;
+        a.target = "_blank"; a.rel = "noopener";
+        a.setAttribute("aria-label", "Open lecture " + it.o + " on YouTube");
+        li.appendChild(a);
+      }
+
+      if (it.id === nextId) {
+        var tag = document.createElement("span");
+        tag.className = "tag"; tag.textContent = "Next";
+        li.appendChild(tag);
+      }
+
+      var x = document.createElement("button");
+      x.className = "x"; x.textContent = "×"; x.setAttribute("aria-label", "Remove " + it.t);
+      x.addEventListener("click", function(){
+        state.items = state.items.filter(function(o){ return o.id !== it.id; });
+        save(); render();
+      });
+      li.appendChild(x);
+      ul.appendChild(li);
+    });
+    $("nomatch").hidden = !(has && shown === 0);
+    $("nomatch").textContent = state.filter === "done" ? "No lectures marked as watched yet." : "All lectures are watched. Nicely done.";
+
+    ["all","todo","done"].forEach(function(f){
+      $("f-" + f).setAttribute("aria-pressed", String(state.filter === f));
+    });
+  }
+
+  load();
+  $("title").value = state.title;
+  $("title").addEventListener("change", function(){ state.title = $("title").value.trim() || "My DSA playlist"; $("title").value = state.title; save(); });
+
+  function gen(n){
+    n = Math.max(1, Math.min(500, parseInt(n, 10) || 0));
+    for (var i = 1; i <= n; i++) state.items.push({ id: newId(), t: "Lecture " + i, d: false, o: i });
+    save(); render();
+  }
+  $("add-empty").addEventListener("click", function(){ addTitles($("paste-empty").value.split("\n")); $("paste-empty").value = ""; });
+  $("gen-empty").addEventListener("click", function(){ gen($("n-empty").value); });
+  $("add-more").addEventListener("click", function(){ addTitles($("paste-more").value.split("\n")); $("paste-more").value = ""; });
+
+  ["all","todo","done"].forEach(function(f){
+    $("f-" + f).addEventListener("click", function(){ state.filter = f; render(); });
+  });
+  $("goto").addEventListener("click", function(){
+    state.filter = "all"; render();
+    var el = document.querySelector("li.next");
+    if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  });
+  $("reset").addEventListener("click", function(){
+    if (confirm("Uncheck every lecture?")) { state.items.forEach(function(i){ i.d = false; }); save(); render(); }
+  });
+  $("clear").addEventListener("click", function(){
+    if (confirm("Remove all lectures from the list?")) { state.items = []; save(); render(); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
