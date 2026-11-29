@@ -53,6 +53,9 @@ li input[type=text]{flex:1;min-width:0;border:0;background:transparent;color:var
 li.done input[type=text]{color:var(--muted);text-decoration:line-through}
 .tag{flex:none;font-size:12px;font-weight:600;color:var(--accent);border:1px solid var(--accent);border-radius:20px;padding:1px 9px}
 .x{flex:none;padding:3px 9px;border-color:transparent;background:transparent;color:var(--muted);font-size:18px}
+.col{flex:1;min-width:0;display:flex;flex-direction:column}
+.col input[type=text]{flex:none;width:100%}
+.at{font-size:12px;color:var(--muted);padding:0 2px}
 .w{flex:none;font-size:13px;font-weight:600;color:var(--accent);text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:3px 10px}
 .w:hover{border-color:var(--accent)}
 .empty,.add{border:1px dashed var(--line);border-radius:14px;padding:20px;background:var(--surface)}
@@ -191,7 +194,7 @@ textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:
       var cb = document.createElement("input");
       cb.type = "checkbox"; cb.checked = it.d;
       cb.setAttribute("aria-label", "Watched: " + it.t);
-      cb.addEventListener("change", function(){ it.d = cb.checked; save(); render(); });
+      cb.addEventListener("change", function(){ it.d = cb.checked; it.at = cb.checked ? Date.now() : null; save(); render(); });
 
       var n = document.createElement("span");
       n.className = "n"; n.textContent = idx + 1;
@@ -200,7 +203,16 @@ textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:
       tx.type = "text"; tx.value = it.t; tx.setAttribute("aria-label", "Lecture title");
       tx.addEventListener("change", function(){ it.t = tx.value.trim() || it.t; save(); });
 
-      li.appendChild(cb); li.appendChild(n); li.appendChild(tx);
+      var col = document.createElement("div");
+      col.className = "col";
+      col.appendChild(tx);
+      if (it.d && it.at) {
+        var at = document.createElement("span");
+        at.className = "at";
+        at.textContent = "Watched " + new Date(it.at).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+        col.appendChild(at);
+      }
+      li.appendChild(cb); li.appendChild(n); li.appendChild(col);
 
       if (it.o) {
         var a = document.createElement("a");
@@ -262,7 +274,7 @@ textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:
     if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); }
   });
   $("reset").addEventListener("click", function(){
-    if (confirm("Uncheck every lecture?")) { state.items.forEach(function(i){ i.d = false; }); save(); render(); }
+    if (confirm("Uncheck every lecture?")) { state.items.forEach(function(i){ i.d = false; i.at = null; }); save(); render(); }
   });
   $("clear").addEventListener("click", function(){
     if (confirm("Remove all lectures from the list?")) { state.items = []; save(); render(); }
