@@ -53,6 +53,7 @@ li input[type=text]{flex:1;min-width:0;border:0;background:transparent;color:var
 li.done input[type=text]{color:var(--muted);text-decoration:line-through}
 .tag{flex:none;font-size:12px;font-weight:600;color:var(--accent);border:1px solid var(--accent);border-radius:20px;padding:1px 9px}
 .x{flex:none;padding:3px 9px;border-color:transparent;background:transparent;color:var(--muted);font-size:18px}
+.inp{width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:400 15px inherit;font-family:inherit;padding:10px}
 .col{flex:1;min-width:0;display:flex;flex-direction:column}
 .col input[type=text]{flex:none;width:100%}
 .at{font-size:12px;color:var(--muted);padding:0 2px}
@@ -74,6 +75,14 @@ textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:
 <main>
   <h1>Pepcoding playlist, 554 lectures</h1>
   <input class="title" id="title" value="My DSA playlist" aria-label="Playlist name" maxlength="80">
+
+  <details class="add" id="sync" style="margin-top:16px">
+    <summary id="syncstatus" style="cursor:pointer;font-weight:600">Sync: not connected</summary>
+    <p class="hint">Paste your Firebase Realtime Database URL and choose a sync code. Enter the same two values on every device.</p>
+    <input class="inp" id="s-url" type="url" placeholder="https://your-project-default-rtdb.firebaseio.com" aria-label="Database URL">
+    <input class="inp" id="s-code" type="text" placeholder="Sync code (long and private)" aria-label="Sync code">
+    <div class="row" style="margin-bottom:0"><button class="primary" id="s-connect">Connect and sync</button><button id="s-off">Disconnect</button></div>
+  </details>
 
   <div class="hero" aria-live="polite">
     <div class="count"><span id="done">0</span><small>of <span id="total">0</span> watched</small></div>
@@ -134,14 +143,51 @@ textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:
   function load(){
     try {
       var raw = localStorage.getItem(KEY);
-      if (raw) { var s = JSON.parse(raw); if (s && Array.isArray(s.items)) { state.title = s.title || state.title; state.items = s.items; } } else { seed(); }
+      if (raw) { var s = JSON.parse(raw); if (s && Array.isArray(s.items)) { state.title = s.title || state.title; state.items = s.items; state.ts = s.ts || 0; } } else { seed(); }
     } catch(e) { if (!state.items.length) seed(); }
   }
-  function save(){
-    try { localStorage.setItem(KEY, JSON.stringify({ title: state.title, items: state.items })); } catch(e) {}
+  function persist(){
+    try { localStorage.setItem(KEY, JSON.stringify({ title: state.title, items: state.items, ts: state.ts || 0 })); } catch(e) {}
   }
+  function save(){ state.ts = Date.now(); persist(); push(); }
   var uid = 0;
   function newId(){ uid += 1; return Date.now().toString(36) + uid; }
+
+  var CFG_KEY = "dsa-tracker-sync";
+  var cloud = { url: "", code: "" };
+  var pushTimer = null;
+  function loadCloud(){
+    try {
+      var c = JSON.parse(localStorage.getItem(CFG_KEY));
+      if (c && c.url && c.code) { cloud.url = c.url.replace(/\/+$/, ""); cloud.code = c.code; }
+    } catch(e) {}
+  }
+  function endpoint(){ return cloud.url + "/tracker/" + encodeURIComponent(cloud.code) + ".json"; }
+  function setStatus(t){ $("syncstatus").textContent = "Sync: " + t; }
+  function stamp(){ return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+  function push(){
+    if (!cloud.url) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(function(){
+      if (!state.ts) { state.ts = Date.now(); persist(); }
+      setStatus("syncing\u2026");
+      fetch(endpoint(), { method: "PUT", body: JSON.stringify({ title: state.title, items: state.items, ts: state.ts }) })
+        .then(function(r){ if (!r.ok) throw new Error("bad"); setStatus("up to date at " + stamp()); })
+        .catch(function(){ setStatus("could not save. Check the URL and database rules."); });
+    }, 600);
+  }
+  function pull(){
+    if (!cloud.url) return;
+    setStatus("syncing\u2026");
+    fetch(endpoint()).then(function(r){ if (!r.ok) throw new Error("bad"); return r.json(); }).then(function(rm){
+      if (!rm) { push(); return; }
+      if ((rm.ts || 0) > (state.ts || 0)) {
+        state.title = rm.title || state.title; state.items = rm.items || []; state.ts = rm.ts;
+        persist(); $("title").value = state.title; render(); setStatus("up to date at " + stamp());
+      } else if ((state.ts || 0) > (rm.ts || 0)) { push(); }
+      else { setStatus("up to date at " + stamp()); }
+    }).catch(function(){ setStatus("could not connect. Check the URL and database rules."); });
+  }
 
   function seed(){
     for (var i = 1; i <= 554; i++) state.items.push({ id: newId(), t: "Lecture " + i, d: false, o: i });
@@ -281,6 +327,20 @@ textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:
   });
 
   render();
+  loadCloud();
+  $("s-url").value = cloud.url; $("s-code").value = cloud.code;
+  if (cloud.url) { pull(); }
+  $("s-connect").addEventListener("click", function(){
+    var u = $("s-url").value.trim(), c = $("s-code").value.trim();
+    if (u.indexOf("https://") !== 0 || c.length < 6) { setStatus("enter the https database URL and a sync code of 6 or more characters."); return; }
+    try { localStorage.setItem(CFG_KEY, JSON.stringify({ url: u, code: c })); } catch(e) {}
+    loadCloud(); pull();
+  });
+  $("s-off").addEventListener("click", function(){
+    try { localStorage.removeItem(CFG_KEY); } catch(e) {}
+    cloud.url = ""; cloud.code = ""; setStatus("not connected");
+  });
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) pull(); });
 })();
 </script>
 </body>
